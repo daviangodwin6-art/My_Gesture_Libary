@@ -1,0 +1,25 @@
+# Claude guides: kept on this PC only
+CLAUDE.md
+
+# Python
+mp_env/
+__pycache__/
+
+# Editors
+.idea/
+.vscode/
+.vs/
+
+# Unity (generated)
+/unity/Library/
+/unity/Temp/
+/unity/Logs/
+/unity/Obj/
+/unity/Build/
+/unity/Builds/
+/unity/UserSettings/
+/unity/*.csproj
+/unity/*.sln
+/unity/*.slnx
+/unity/Assets/_Recovery/
+/unity/Assets/_Recovery.meta
