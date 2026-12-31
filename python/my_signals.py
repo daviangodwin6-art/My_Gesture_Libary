@@ -5,8 +5,12 @@ REACH_LIMIT = 1.0       # index tip must be further from the wrist than the knuc
 INDEX_OUT_LIMIT = 1.5   # finger_curl above this = the index is out
 FOLDED_LIMIT = 1.75     # finger_curl below this = the finger is folded
 THUMB_SWING = 0.25      # how far thumb_rise must drop to shoot, and rise to reload; lower = smaller moves count
+FIST_LIMIT = 1.0        # finger_reach of every finger below this = a fist
+CLAW_MIN = 1.2          # finger_reach of every finger must be above this, so no finger is folded
+CLAW_MAX = 1.6          # average finger_reach below this = a claw; a relaxed hand is about 1.65
 
 # pts = the 21 hand landmarks in pixels, as (x, y)
+# pts3d = the same 21 points in 3D, as (x, y, z); only the claw and the fist need them
 
 def fingers_up(pts):
     # index, middle, ring, pinky: is the tip above the middle joint?
@@ -82,6 +86,39 @@ def is_gun_down(pts):
 def is_gun(pts):
     return gun_grip(pts) and not thumb["down"]      # is_gun_down has just updated thumb
 
+def finger_reach(pts3d):
+    # index, middle, ring, pinky: wrist to tip, compared with wrist to knuckle
+    # about 0.7 = folded, 1.45 = claw, 1.85 = straight. In 3D, so tilting the hand hardly changes it
+    return [math.dist(pts3d[0], pts3d[k + 3]) / max(math.dist(pts3d[0], pts3d[k]), 0.001) for k in (5, 9, 13, 17)]
+
+def palm_facing(pts):
+    # is the palm towards the camera? From the back, the index and pinky knuckles swap sides
+    # pts must look like a right hand: gesture_server.py mirrors a left one first
+    ax, ay = pts[5][0] - pts[0][0], pts[5][1] - pts[0][1]
+    bx, by = pts[17][0] - pts[0][0], pts[17][1] - pts[0][1]
+    return ax * by - ay * bx > 0
+
+def palm_angle(pts):
+    # tilt of the knuckle line (index to pinky) in degrees: about 0 = upright, more = turned outward
+    return math.degrees(math.atan2(pts[17][1] - pts[5][1], pts[17][0] - pts[5][0]))
+
+def palm_size(pts):
+    # the larger of palm length and width: tilting shrinks only one, pulling back shrinks both
+    return max(math.dist(pts[0], pts[9]), math.dist(pts[5], pts[17]))
+
+def is_fist(pts, pts3d):
+    return palm_facing(pts) and max(finger_reach(pts3d)) < FIST_LIMIT
+
+def is_claw(pts, pts3d):
+    reach = finger_reach(pts3d)
+    return palm_facing(pts) and min(reach) > CLAW_MIN and sum(reach) / 4 < CLAW_MAX
+
+# Gestures that need the 3D points. Checked before GESTURES, so a closing fist isn't a Pinch
+GESTURES_3D = {
+    "Closed_Fist": is_fist,     # the built-in name: the built-in check misses a turned fist
+    "Claw": is_claw,
+}
+
 # Add a gesture: write a function above, then add one line here. First match wins.
 GESTURES = {
     "Pinch": is_pinch,
@@ -105,7 +142,11 @@ def toggle(key):
         else:
             off.add(name)
 
-def detect(pts):
+def detect(pts, pts3d=None):
+    if pts3d:
+        for name, check in GESTURES_3D.items():
+            if check(pts, pts3d):
+                return name
     for name, check in GESTURES.items():
         # check runs even when off, so Gun_Down keeps its thumb memory up to date
         if check(pts) and name not in off:
@@ -180,5 +221,28 @@ if __name__ == "__main__":      # self-check: runs only when you run this file d
     assert detect(three) == "Three"     # the others still work
     toggle("g")
     assert detect(front_gun) == "Gun"   # on again
+
+    # made-up right hand in 3D, palm to the camera: every fingertip at the same reach
+    def hand_at(*reach):
+        knuckles = [(-3, -8), (-1, -9), (1, -9), (3, -8)]       # wrist at (0, 0)
+        hand = [(0, 0, 0)] * 5
+        for (x, y), r in zip(knuckles, reach):
+            hand += [(x, y, 0)] * 3 + [(x * r, y * r, 0)]
+        return hand
+    front = [(100 + 10 * x, 200 + 10 * y) for x, y, _ in hand_at(1.45, 1.45, 1.45, 1.45)]
+    back = [(200 - x, y) for x, y in front]
+    assert palm_facing(front) and not palm_facing(back)
+    assert detect(front, hand_at(1.45, 1.45, 1.45, 1.45)) == "Claw"
+    assert detect(front, hand_at(0.7, 0.7, 0.7, 0.7)) == "Closed_Fist"
+    assert detect(front, hand_at(1.65, 1.65, 1.65, 1.65)) != "Claw"     # relaxed
+    assert detect(front, hand_at(1.9, 1.9, 0.8, 0.8)) != "Claw"         # one finger folded
+    assert detect(back, hand_at(1.45, 1.45, 1.45, 1.45)) != "Claw"      # back of the hand
+    assert detect(front_gun, hand_at(1.6, 0.9, 0.9, 0.9)) == "Gun"      # index out = not a fist
+
+    def turned(degrees):        # front, turned like a dial
+        c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+        return [(x * c - y * s, x * s + y * c) for x, y in front]
+    assert round(palm_angle(front)) == 0 and round(palm_angle(turned(90))) == 90
+    assert math.isclose(palm_size(front), palm_size(turned(90)))        # twisting is not pulling back
 
     print("my_signals OK")

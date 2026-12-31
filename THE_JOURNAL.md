@@ -3,7 +3,7 @@
 A logbook of my hand gesture project: what happened, what the solution was, and whether it worked.
 Oldest entry first. How the system works today is in `README.md`; this file is how it got there.
 
-## Where things stand (28 December 2026)
+## Where things stand (31 December 2026)
 
 | Part | State |
 |---|---|
@@ -11,7 +11,9 @@ Oldest entry first. How the system works today is in `README.md`; this file is h
 | `Pinch`, `Three` | In use. A closed hand can still read as `Pinch` sometimes |
 | Drawing scene | Double tap turns the pen on/off, the index finger draws, holding `Three` clears |
 | `Gun` and shoot | Works as a trigger, not for precise aiming. Finished for now |
-| Energy blast | Planned, not built |
+| Claw and Claw HUD scene | Works live (entry 9) |
+| Camera picture in Unity, wrist HUD | Works on a clip (entry 10), not tried live yet |
+| Gameplay | Ideas only (entry 10). Next step: charge glow and shockwave |
 
 ## Key decisions and turning points
 
@@ -26,6 +28,9 @@ Oldest entry first. How the system works today is in `README.md`; this file is h
 | 7 | The gun failed when pointing at the screen | Compare the hand with itself, not with the screen | It must work on a normal laptop camera |
 | 8 | Fast shots were missed | Detect a movement, not two fixed positions | In fast shooting the thumb never comes fully up |
 | 9 | I played the Shooting scene | Keep shoot as a trigger, drop precise aiming | The fingertip shakes, and the hand that aims also fires |
+| 10 | Who works out the claw? | Python finds the claw, angle and palm size. Unity decides about the HUD, pull back and push | The same claw can then mean something else in another game |
+| 11 | The 2D curl mixed up a tilted claw and a fist | Measure the curl in 3D | Tilting the hand hardly changes it |
+| 12 | Unity can't open a camera Python is using | Python sends the picture too | The picture and the hand come from the same frame, so the HUD stays on the wrist |
 
 ---
 
@@ -64,6 +69,8 @@ I had no webcam that day, so I worked on the logic only.
 - **Detail to remember:** use pixels, not the 0 to 1 values. The picture is wider than it is tall, so 0.1 sideways and 0.1 down are different lengths.
 
 ### 4. Energy blast (26 December) - planned, not built
+
+The newer plan is in entry 9.
 
 - **Idea:** slightly curled fingers, pull back, then push to release.
 - **What I learned:** it is a sequence, so one frame can't catch it. The code must remember the stage: `IDLE -> READY -> CHARGED -> FIRE`.
@@ -148,6 +155,149 @@ Crosshair.cs: did it hit anything?  (the game decides what a shot does)
 - After playing the Shooting scene, I decided precise aiming with it would not make good gameplay.
 - **Good uses:** a trigger where exact aim does not matter, such as fire, confirm or next, or big and slow targets.
 
+### 9. The claw: HUD and energy blast (31 December) - works live
+
+This replaces the plan in entry 4. One gesture, the claw (like holding a ball), starts both.
+
+```
+Claw, palm to screen, held 0.3 s -> HUD opens
+   |- twist like a dial -> fist -> picks that option (no twist = close, pick nothing)
+   |- pull back -> HUD closes, blast is held
+         |- fast push -> FIRE
+         |- open hand, or slow push -> cancel
+```
+
+**How each part should work**
+
+| Part | Plan | Why |
+|---|---|---|
+| Claw | How far each fingertip sits above its knuckle, divided by palm length | `finger_curl` fails when a fist faces the camera |
+| Opening the HUD | Hold the claw for about 0.3 s | A relaxed hand looks like a claw |
+| Twist (my idea) | Angle of the knuckle line (points 5 to 17), compared with its angle when the HUD opened | The knuckles stay steady while the fist closes |
+| Left and right HUDs (my idea) | Each hand gets options on one side only | A right hand hardly turns to the left without the elbow |
+| Picking | Lock the option from just before the fist closes | Closing the hand can move the dial |
+| Pull back | Palm length **and** width must both shrink | A tilt shrinks only one of them |
+
+**The curl measure on a simulated hand:** open 0.98, relaxed 0.84, light claw 0.70, claw 0.40, fist -0.33. These are not from a real hand, so the clip decides the limits.
+
+**Rules to avoid clashes**
+- While the HUD is open, ignore everything except a fist and an open hand. A twisting claw can read as `Gun_Down`, and a closing fist as `Pinch`.
+- The fist check must run before `Pinch`.
+- After it closes, the HUD can't reopen until the hand has fully opened or left the picture.
+- The claw only *starts* the sequence. After that, a flickering claw must not end it.
+- Use a small gap between options, such as entering at 35 degrees but leaving at 30.
+- Hand lost or Python stopped for about 0.3 s: close the HUD and pick nothing.
+
+**The message:** add `angle` and `side` (left or right hand), in `gesture_server.py` and `GestureReceiver.cs` together. `size` can wait for the blast. A name like `Claw` can't say how far the hand has twisted.
+
+**Order:** record a clip -> claw check in `my_signals.py` -> message -> HUD timing in `GestureEvents.cs` -> new test scene -> blast. Start with one option per side, then add the second (four in total).
+
+**Known risks**
+- A relaxed hand tilted 30 degrees forward scored 0.55, between a light claw and a claw.
+- MediaPipe may not track fingertips well when they point at the lens.
+- MediaPipe may mix up left and right, because the picture is mirrored. Lock the side when the HUD opens.
+
+**Tested on a real clip (31 December, right hand, one recording).** Where this differs from the plan above, this wins.
+
+| Pose | 2D curl (the plan) | 3D curl (better) |
+|---|---|---|
+| Open palm | 0.80 to 1.25 | 1.81 to 1.91 |
+| Relaxed, palm to screen | 0.31 to 0.37 | 1.63 to 1.68 |
+| Claw, held still | 0.02 to 0.07 | 1.44 to 1.47 |
+| Claw, tilted forward and back | **-0.57 to 1.35** | 1.25 to 1.66 |
+| Claw, twisted | -0.10 to 0.67 | 1.49 to 1.94 |
+| Fist, facing the camera | -0.96 to -0.35 | 0.68 to 0.82 |
+
+- **3D curl:** wrist-to-fingertip distance divided by wrist-to-knuckle distance, averaged over the four fingers, using MediaPipe's `hand_world_landmarks`. The 2D version mixes up a tilted claw and a fist. `detect(pts)` only got 2D points, so the 3D ones are now passed in too.
+- **Starting limits:** claw 1.35 to 1.6 to open the HUD, fist below 1.0. A relaxed hand is only just outside (1.63), so this is the thinnest margin.
+- **Twist works,** with the forearm upright and pointing at the screen. It turned over 100 degrees outward but only about 25 to 35 inward, so one-sided HUDs are right. The angle moved by about 10 degrees or less while a fist closed.
+- **Pull and push work.** Size = the larger of palm length and palm width. A pull shrank it to about 55-60%. In 0.3 s, a fast push grew it 2.5 to 3.3 times and a slow one at most 1.3. Limits to start with: held below 0.65, fire above 1.4.
+- **Opening the hand during the push still fires.**
+
+**Rules the clip changed**
+- A dropping hand can look like a fist, so a fist only counts with the palm facing the camera.
+- The HUD can open again after an open hand, a lost hand **or a palm turned away**. Without the last one it stayed locked.
+- An open hand must **not** close the HUD: a far twist reads as open. Close it with an untwisted fist or by dropping the hand.
+- While the HUD was in use, `Pinch` and `Gun_Down` did appear, so ignoring them is needed.
+- MediaPipe calls my right hand `Left` in the server's mirrored picture, so the label must be swapped.
+
+**Not tested yet:** the left hand, and other lighting or distances. The limits were chosen on the same clip they were checked on.
+
+**Built (31 December): who does what**
+
+My decision: Python works out the claw and sends numbers. Unity decides what they mean.
+
+```
+my_signals.py: Claw, Closed_Fist, palm angle, palm size    (Python: what is the hand doing?)
+UDP: gesture, x, y, hand, angle, size
+GestureEvents.cs: Open -> Pick / Close, or Hold -> Fire / Cancel    (Unity: what does it mean?)
+ClawHud.cs: which twist is which option    (the scene: what does it do?)
+```
+
+- **No `side` field yet.** `angle` counts outward as positive for both hands, so one HUD works for either. Add `side` when the left and right HUDs must differ.
+- **`size` is 0 when no palm faces the camera,** so Unity needs no extra field for "hand turned away".
+- **The option is not locked early.** The angle moved by about 10 degrees or less while the fist closed, so wide options are enough.
+- **A held blast waits** until I push, open my hand or take it away.
+- **Claw limits used:** every finger above 1.2 and the average below 1.6. A fist needs every finger below 1.0.
+- **Worked?** On the recorded clip, yes: right picks for all three fists (I had to pretend the hand opened between them, as the rules require), both fast pushes fired and the slow one cancelled. On the old gun clip, the shot count stayed at 9.
+- **Live, same day:** the claw opened (`Open`), stayed open for about 30 s of twisting while the name flickered between `Claw` and `None`, and closed (`Close`) when the hand left. Fist to pick and the blast were not tried live. Dropping the hand once gave a false `Hold`, but it ended in `Cancel`, so nothing fired.
+- **Mistake to remember:** the first live try showed no claw because the server from the old `HandGesture game` folder was running.
+
+**The HUD (31 December):** scene Claw HUD, script `ClawHud.cs`. A needle turns with my hand, and two options sit on the right.
+- 0 to 30 degrees = nothing, 30 to 70 = Option 1, over 70 = Option 2. The highlight changes only 5 degrees past an edge, so it doesn't flicker.
+- A fist picks what was **highlighted**, so a small shift while closing doesn't matter.
+- **Worked?** On the clip played through real Unity: both options lit up while twisting, the far twist picked Option 2, the straight and inward fists picked nothing, and the blast fired twice and cancelled once. My clip has no fist at Option 1, so the clip did not test that pick.
+- **Live:** I played it and it worked perfectly.
+
+### 10. Seeing myself in Unity, with a HUD on my wrist (31 December) - not tried live yet
+
+- **My idea:** show the camera picture in Unity, with a HUD that follows my wrist point.
+- **The look I chose:** extremely clean. Only a thin see-through ring on the wrist: no boxes, no skeleton, no instructions.
+
+**How the picture gets to Unity**
+
+```
+gesture_server.py: camera frame -> small clean copy -> JPEG -> UDP 5053 -> CameraFeed.cs -> full-screen image
+                                -> hand tracking    -> message -> UDP 5052 -> WristHud.cs -> ring on the wrist
+```
+
+- **Why Python sends it:** Windows often won't let two programs use one camera, and Python already has it.
+- **Two new numbers in the message:** `wx` and `wy`, the wrist. While I twisted, the wrist moved the least of the points checked. The index fingertip moved over three times as far.
+
+**What I lose by compressing (measured on my clip)**
+
+| Size | Per picture | Unity needs | Looks |
+|---|---|---|---|
+| 640 x 360 | 28 KB | 5 ms | Slightly soft |
+| **960 x 540 (chosen)** | 50 KB | 8 ms | Close to the original |
+| 1280 x 720 | 64 KB | 11 ms | Almost the same, but at the limit of one UDP message |
+
+- The compression hardly shows. Making the picture smaller is what softens it.
+- Tracking still uses the uncompressed frame, so gestures are not affected.
+- The camera itself gives 1280 x 720.
+
+**The wrist HUD** (scene Wrist HUD, script `WristHud.cs`)
+- The ring fades in when the claw opens. It follows the wrist and grows and shrinks with the palm.
+- A dot slides round the ring as I twist. Two faint arcs are the options: the lit one turns bright and shows its name.
+- A fist picks the lit arc, which stays bright while the ring fades out.
+- Small moves are smoothed, because they are mostly tracking shake. Big moves are followed at once, so the ring doesn't lag.
+- The options use the same angles as Claw HUD: under 30 degrees nothing, 30 to 70 Option 1, then Option 2.
+
+**Worked?** On the clip, through the real server and real Unity: yes. The ring stayed on the wrist, both arcs lit up, a turned fist picked Option 2, and Unity ran at 54 to 61 frames per second in an almost empty scene.
+
+**Limits**
+- The blast steps still work, but this scene shows nothing for them yet: the ring only fades out.
+- The video can't be smoother than the camera. It was about 14 frames per second while I was screen recording.
+- The arcs are always on the right, which suits my right hand.
+
+**Gameplay ideas (nothing built)**
+- **Blast Defence (favourite so far):** drones fly at me over my own video. The dial picks the blast, pulling back charges it, pushing fires.
+- **Shield or blast:** one option is a shield on the wrist, the other is the blast.
+- **Spell caster:** the game asks for a sequence of gestures.
+- **Control panel:** the dial changes music, lights or slides.
+- **No precise aiming,** because of what shooting taught me (entry 8). The blast would be a shockwave that grows from the hand, bigger after a longer charge.
+- **Order:** picture and wrist HUD (done) -> charge glow and shockwave -> drones, score and lives.
+
 ---
 
 ## Still open
@@ -157,7 +307,9 @@ Crosshair.cs: did it hit anything?  (the game decides what a shot does)
 - **Pointing straight into the lens** still flickers, because the camera cannot see the index finger well.
 - **Fast swings or upward flicks** can fire a false shot.
 - **The fingertip jumps** when seen from the front. The index knuckle (point 5) was steadier. Idea, not built: aim with the knuckle.
-- **Energy blast:** see entry 4.
+- **Claw and wrist HUD:** the left hand is untested, and the arcs would be on the wrong side for it.
+- **Blast:** no charge or shockwave to see yet. Dropping the hand can give a false `Hold` (entry 9).
+- **Gameplay:** see the ideas in entry 10.
 
 If I come back to shooting: fix the false `Pinch` first, then try aiming with the knuckle.
 
@@ -167,7 +319,8 @@ If I come back to shooting: fix the false `Pinch` first, then try aiming with th
 2. **Detect a movement as a movement,** not as two fixed positions.
 3. **Python says what the hand is doing. Unity decides what it means.**
 4. **Look at what I already have** before adding a file.
-5. **Every fix has a cost.** Less smoothing is faster but shakier; catching fast shots brought more false ones.
+5. **Measure before choosing.** The clip showed that the 2D curl was wrong and that the picture costs little.
+6. **Every fix has a cost.** Less smoothing is faster but shakier; catching fast shots brought more false ones.
 
 What helped me find problems:
 

@@ -6,16 +6,18 @@ import mediapipe as mp
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 import json, socket
-from my_signals import detect, toggle, off, KEYS
+from my_signals import detect, toggle, off, KEYS, palm_facing, palm_angle, palm_size
 
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 UNITY_ADDR = ("127.0.0.1", 5052)
+FEED_ADDR = ("127.0.0.1", 5053)     # the camera picture, for CameraFeed.cs
 
 # ---------- settings to experiment with ----------
 TEST_SECONDS = 0        # auto-stop after this many seconds (set 0 to run forever)
 RESIZE = (640, 360)      # set to None to test full 1280x720
 WINDOW = 3               # smoothing: look at last N frames
 AGREE = 2                # smoothing: how many of them must agree
+FEED_SIZE = (960, 540)   # picture sent to Unity (set to None to send no picture)
 # --------------------------------------------------
 
 MODEL_PATH = Path(__file__).parent / "gesture_recognizer.task"
@@ -41,10 +43,20 @@ stable = "None"
 frames, start = 0, time.time()
 prev_time = start
 
+def send_picture(picture):
+    # one UDP message holds at most about 65,000 bytes, so a very detailed picture gets lower quality
+    for quality in (85, 60, 30):
+        jpg = cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
+        if len(jpg) <= 65000:
+            sock.sendto(jpg, FEED_ADDR)
+            return
+
 while True:
     ok, frame = cap.read()
     if not ok:
         print("No frame from camera"); break
+    if FEED_SIZE:                          # a clean copy, made before anything is drawn on the frame
+        picture = cv2.flip(cv2.resize(frame, FEED_SIZE, interpolation=cv2.INTER_AREA), 1)
     if RESIZE:
         frame = cv2.resize(frame, RESIZE)
     frame = cv2.flip(frame, 1)
@@ -54,6 +66,7 @@ while True:
     mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
     result = recognizer.recognize_for_video(mp_image, int(time.monotonic() * 1000))
     frames += 1
+    angle, size = 0.0, 0.0                 # size 0 = no palm facing the camera
 
     if result.hand_landmarks:
         hand = result.hand_landmarks[0]
@@ -66,7 +79,14 @@ while True:
 
         top = result.gestures[0][0]
         name, score = top.category_name, top.score
-        custom = detect(pts)               # your gestures, from my_signals.py
+        pts3d = [(lm.x, lm.y, lm.z) for lm in result.hand_world_landmarks[0]]
+        # the picture is mirrored, so MediaPipe calls a right hand "Left"
+        # mirror a left hand, so the rules only have to know a right one
+        right_hand = result.handedness[0][0].category_name == "Left"
+        same = pts if right_hand else [(w - x, y) for x, y in pts]
+        if palm_facing(same):
+            angle, size = palm_angle(same), palm_size(same) / h
+        custom = detect(same, pts3d)       # your gestures, from my_signals.py
         if custom:
             name, score = custom, 1.0
         stats[name] += 1
@@ -85,8 +105,13 @@ while True:
     cv2.putText(frame, f"STABLE: {stable}", (10, 95),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 0), 2)
     tip_x, tip_y = (hand[8].x, hand[8].y) if result.hand_landmarks else (0.5, 0.5)
+    wrist_x, wrist_y = (hand[0].x, hand[0].y) if result.hand_landmarks else (0.5, 0.5)
     msg = {"gesture": stable, "x": round(tip_x, 3), "y": round(tip_y, 3),
-           "hand": bool(result.hand_landmarks)}
+           "hand": bool(result.hand_landmarks),
+           "angle": round(angle, 1), "size": round(size, 3),
+           "wx": round(wrist_x, 4), "wy": round(wrist_y, 4)}
+    if FEED_SIZE:
+        send_picture(picture)              # just before the message, so the hand and the picture match
     sock.sendto(json.dumps(msg).encode(), UNITY_ADDR)
 
     now = time.time()
