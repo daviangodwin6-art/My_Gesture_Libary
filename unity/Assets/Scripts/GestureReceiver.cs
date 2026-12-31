@@ -4,7 +4,7 @@ using System.Text;
 using System.Threading;
 using UnityEngine;
 
-// Must match the JSON keys Python sends: gesture, x, y, hand
+// Must match the JSON keys Python sends: gesture, x, y, hand, angle, size, wx, wy
 [System.Serializable]
 public class GestureMsg
 {
@@ -12,6 +12,10 @@ public class GestureMsg
     public float x = 0.5f;
     public float y = 0.5f;
     public bool hand = false;
+    public float angle = 0f;    // knuckle line in degrees: about 0 = upright, more = turned outward
+    public float size = 0f;     // palm size, as a share of the picture height. 0 = no palm facing the camera
+    public float wx = 0.5f;     // wrist, 0 to 1, (0,0) = top left like x and y
+    public float wy = 0.5f;
 }
 
 public class GestureReceiver : MonoBehaviour
