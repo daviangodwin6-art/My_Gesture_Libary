@@ -23,3 +23,6 @@ __pycache__/
 /unity/*.slnx
 /unity/Assets/_Recovery/
 /unity/Assets/_Recovery.meta
+
+# Obsidian window layout and settings
+/journal/.obsidian/

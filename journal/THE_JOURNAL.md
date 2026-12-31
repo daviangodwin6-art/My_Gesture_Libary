@@ -1,7 +1,7 @@
 # The Journal
 
 A logbook of my hand gesture project: what happened, what the solution was, and whether it worked.
-Oldest entry first. How the system works today is in `README.md`; this file is how it got there.
+Oldest entry first. How the system works today is in `README.md`, one folder up; this file is how it got there.
 
 ## Where things stand (31 December 2026)
 
@@ -12,8 +12,8 @@ Oldest entry first. How the system works today is in `README.md`; this file is h
 | Drawing scene | Double tap turns the pen on/off, the index finger draws, holding `Three` clears |
 | `Gun` and shoot | Works as a trigger, not for precise aiming. Finished for now |
 | Claw and Claw HUD scene | Works live (entry 9) |
-| Camera picture in Unity, wrist HUD | Works on a clip (entry 10), not tried live yet |
-| Gameplay | Ideas only (entry 10). Next step: charge glow and shockwave |
+| Camera picture in Unity, wrist HUD | Works live (entry 10). The ring can look off-centre on the hand |
+| Gameplay | Ideas only. Next: ring offset, then the energy blast (see What's next) |
 
 ## Key decisions and turning points
 
@@ -249,7 +249,7 @@ ClawHud.cs: which twist is which option    (the scene: what does it do?)
 - **Worked?** On the clip played through real Unity: both options lit up while twisting, the far twist picked Option 2, the straight and inward fists picked nothing, and the blast fired twice and cancelled once. My clip has no fist at Option 1, so the clip did not test that pick.
 - **Live:** I played it and it worked perfectly.
 
-### 10. Seeing myself in Unity, with a HUD on my wrist (31 December) - not tried live yet
+### 10. Seeing myself in Unity, with a HUD on my wrist (31 December) - works live
 
 - **My idea:** show the camera picture in Unity, with a HUD that follows my wrist point.
 - **The look I chose:** extremely clean. Only a thin see-through ring on the wrist: no boxes, no skeleton, no instructions.
@@ -263,6 +263,20 @@ gesture_server.py: camera frame -> small clean copy -> JPEG -> UDP 5053 -> Camer
 
 - **Why Python sends it:** Windows often won't let two programs use one camera, and Python already has it.
 - **Two new numbers in the message:** `wx` and `wy`, the wrist. While I twisted, the wrist moved the least of the points checked. The index fingertip moved over three times as far.
+
+**How the picture was added, step by step**
+
+1. **Python makes a clean copy** of each camera frame, before the skeleton is drawn on it. It is mirrored, so it feels like a mirror.
+2. **Python squeezes it into a JPEG** and sends it to port 5053 (`send_picture` in `gesture_server.py`). One UDP message holds about 65,000 bytes, so a very detailed picture gets a lower quality.
+3. **`CameraFeed.cs` catches it** on a background thread, so waiting for a picture never freezes the game. It keeps only the newest one, so a late picture is replaced and no delay builds up.
+4. **`CameraFeed.cs` shows it** in `Update`: the JPEG becomes a texture on a RawImage. The AspectRatioFitter keeps its shape, so I don't look stretched.
+
+**How the ring stays on my wrist** (`Follow` in `WristHud.cs`)
+
+1. The Ring is a **child of the camera picture**, so both use the same space.
+2. `wx`, `wy` (0 to 1) are turned into a place on that picture. `y` is flipped, because Unity counts upwards.
+3. `size` sets the ring's size, so it shrinks when my hand moves away.
+4. The picture is sent just before its message, so the ring is drawn for the same moment I see.
 
 **What I lose by compressing (measured on my clip)**
 
@@ -285,6 +299,10 @@ gesture_server.py: camera frame -> small clean copy -> JPEG -> UDP 5053 -> Camer
 
 **Worked?** On the clip, through the real server and real Unity: yes. The ring stayed on the wrist, both arcs lit up, a turned fist picked Option 2, and Unity ran at 54 to 61 frames per second in an almost empty scene.
 
+**Live, same day:** I tried the scene and it works well.
+
+**Problem I noticed live:** the ring can look off. It is centred on the wrist point, and that point isn't always in the middle of what I see. Not fixed yet: the plan is in What's next.
+
 **Limits**
 - The blast steps still work, but this scene shows nothing for them yet: the ring only fades out.
 - The video can't be smoother than the camera. It was about 14 frames per second while I was screen recording.
@@ -296,7 +314,21 @@ gesture_server.py: camera frame -> small clean copy -> JPEG -> UDP 5053 -> Camer
 - **Spell caster:** the game asks for a sequence of gestures.
 - **Control panel:** the dial changes music, lights or slides.
 - **No precise aiming,** because of what shooting taught me (entry 8). The blast would be a shockwave that grows from the hand, bigger after a longer charge.
-- **Order:** picture and wrist HUD (done) -> charge glow and shockwave -> drones, score and lives.
+- **What I chose to do first:** see What's next.
+
+---
+
+## What's next
+
+Nothing here is built yet. In this order:
+
+1. **Fix the ring's position.** Give it an offset from the wrist point, and test it live until it looks right.
+   - Measure the offset in **palm sizes**, not pixels, so it still fits when my hand is near or far.
+   - Try it with a tilted hand too: an offset that only goes straight up would slide off the hand.
+   - It belongs in `Follow` in `WristHud.cs`, as a number I can change in the Inspector.
+2. **The energy blast.** Pull back, push and cancel already work as events (`Hold`, `Fire`, `Cancel`). What is missing is something to see: a glow while it charges and a shockwave when it fires.
+3. **Shield.** Make a pick on the dial do something: one option is the shield, the other is the blast.
+4. **Enemies to blast.** They come at me over my own video. The shield blocks them and the blast destroys them. Score and lives come after that.
 
 ---
 
@@ -308,8 +340,7 @@ gesture_server.py: camera frame -> small clean copy -> JPEG -> UDP 5053 -> Camer
 - **Fast swings or upward flicks** can fire a false shot.
 - **The fingertip jumps** when seen from the front. The index knuckle (point 5) was steadier. Idea, not built: aim with the knuckle.
 - **Claw and wrist HUD:** the left hand is untested, and the arcs would be on the wrong side for it.
-- **Blast:** no charge or shockwave to see yet. Dropping the hand can give a false `Hold` (entry 9).
-- **Gameplay:** see the ideas in entry 10.
+- **Blast:** dropping the hand can give a false `Hold` (entry 9).
 
 If I come back to shooting: fix the false `Pinch` first, then try aiming with the knuckle.
 

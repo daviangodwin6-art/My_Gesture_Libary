@@ -1,0 +1,42 @@
+{
+	"nodes":[
+		{"id":"log","type":"group","x":-40,"y":-60,"width":2880,"height":1180,"label":"The log"},
+		{"id":"todo","type":"group","x":-40,"y":1220,"width":480,"height":700,"color":"3","label":"To do"},
+		{"id":"doing","type":"group","x":480,"y":1220,"width":480,"height":700,"color":"5","label":"Doing"},
+		{"id":"done","type":"group","x":1000,"y":1220,"width":480,"height":700,"color":"4","label":"Done"},
+		{"id":"title","type":"text","text":"# My hand gesture project\n\n**Green** works · **Yellow** works partly · **Red** replaced by a later plan\n\nFollow the arrows. Double-click a card to read or edit that part of the journal.","x":0,"y":-860,"width":1060,"height":200},
+		{"id":"decisions","type":"file","file":"THE_JOURNAL.md","subpath":"#Key decisions and turning points","x":1160,"y":-860,"width":1640,"height":720,"color":"5"},
+		{"id":"e1","type":"file","file":"THE_JOURNAL.md","subpath":"#1. Setup camera to Unity (November 2026)","x":0,"y":0,"width":480,"height":460,"color":"4"},
+		{"id":"e2","type":"file","file":"THE_JOURNAL.md","subpath":"#2. Understanding the 21 points (26 December)","x":580,"y":0,"width":480,"height":460,"color":"4"},
+		{"id":"e3","type":"file","file":"THE_JOURNAL.md","subpath":"#3. The maths of a pinch (26 December)","x":1160,"y":0,"width":480,"height":460,"color":"4"},
+		{"id":"e4","type":"file","file":"THE_JOURNAL.md","subpath":"#4. Energy blast (26 December) - planned, not built","x":1740,"y":0,"width":480,"height":460,"color":"1"},
+		{"id":"e5","type":"file","file":"THE_JOURNAL.md","subpath":"#5. Drawing, and making gestures reusable (27 December)","x":2320,"y":0,"width":480,"height":460,"color":"4"},
+		{"id":"e6","type":"file","file":"THE_JOURNAL.md","subpath":"#6. The fist that kept pinching (27 December)","x":2320,"y":600,"width":480,"height":460,"color":"3"},
+		{"id":"e7","type":"file","file":"THE_JOURNAL.md","subpath":"#7. Smoothing against speed (27-28 December)","x":1740,"y":600,"width":480,"height":460,"color":"4"},
+		{"id":"e8","type":"file","file":"THE_JOURNAL.md","subpath":"#8. The shooting gesture (28 December)","x":1160,"y":600,"width":480,"height":460,"color":"3"},
+		{"id":"e10","type":"file","file":"THE_JOURNAL.md","subpath":"#10. Seeing myself in Unity, with a HUD on my wrist (31 December) - works live","x":0,"y":600,"width":480,"height":460,"color":"4"},
+		{"id":"t1","type":"text","text":"**1. Fix the ring's position**\nAn offset from the wrist, in palm sizes","x":0,"y":1260,"width":400,"height":130},
+		{"id":"t2","type":"text","text":"**2. Energy blast**\nCharge glow and shockwave","x":0,"y":1420,"width":400,"height":130},
+		{"id":"t3","type":"text","text":"**3. Shield**\nOne option on the dial","x":0,"y":1580,"width":400,"height":130},
+		{"id":"t4","type":"text","text":"**4. Enemies to blast**\nThen score and lives","x":0,"y":1740,"width":400,"height":130},
+		{"id":"learned","type":"file","file":"THE_JOURNAL.md","subpath":"#What I learned","x":0,"y":2000,"width":1480,"height":520,"color":"6"},
+		{"id":"e9","type":"file","file":"THE_JOURNAL.md","subpath":"#9. The claw HUD and energy blast (31 December) - works live","x":580,"y":600,"width":480,"height":460,"color":"4"},
+		{"id":"d1","type":"text","text":"**Camera picture in Unity**","x":1040,"y":1260,"width":400,"height":70},
+		{"id":"d2","type":"text","text":"**HUD on my wrist**","x":1040,"y":1360,"width":400,"height":70},
+		{"id":"next","type":"file","file":"THE_JOURNAL.md","subpath":"#What's next","x":1540,"y":1220,"width":620,"height":700,"color":"6"},
+		{"id":"open","type":"file","file":"THE_JOURNAL.md","subpath":"#Still open","x":2200,"y":1220,"width":620,"height":700,"color":"3"},
+		{"id":"state","type":"file","file":"THE_JOURNAL.md","subpath":"#Where things stand (31 December 2026)","x":0,"y":-620,"width":1060,"height":480,"color":"5"}
+	],
+	"edges":[
+		{"id":"e1-e2","fromNode":"e1","fromSide":"right","toNode":"e2","toSide":"left"},
+		{"id":"e2-e3","fromNode":"e2","fromSide":"right","toNode":"e3","toSide":"left"},
+		{"id":"e3-e4","fromNode":"e3","fromSide":"right","toNode":"e4","toSide":"left"},
+		{"id":"e4-e5","fromNode":"e4","fromSide":"right","toNode":"e5","toSide":"left"},
+		{"id":"e5-e6","fromNode":"e5","fromSide":"bottom","toNode":"e6","toSide":"top"},
+		{"id":"e6-e7","fromNode":"e6","fromSide":"left","toNode":"e7","toSide":"right"},
+		{"id":"e7-e8","fromNode":"e7","fromSide":"left","toNode":"e8","toSide":"right"},
+		{"id":"e8-e9","fromNode":"e8","fromSide":"left","toNode":"e9","toSide":"right"},
+		{"id":"e9-e10","fromNode":"e9","fromSide":"left","toNode":"e10","toSide":"right"},
+		{"id":"e4-e9","fromNode":"e4","fromSide":"bottom","toNode":"e9","toSide":"top","label":"new plan"}
+	]
+}

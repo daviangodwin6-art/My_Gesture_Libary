@@ -14,7 +14,7 @@ Python recognises the hand gesture and sends its name, the index fingertip posit
 |---|---|
 | `python/` | `gesture_server.py` is the one to run. `my_signals.py` has the custom gestures: `Pinch`, `Three`, `Gun`, `Gun_Down` and `Claw` |
 | `unity/` | The Unity project, with six scenes: Cube Follow, Basket Catch, Drawing, Shooting, Claw HUD and Wrist HUD |
-| `THE_JOURNAL.md` | The story of the project: what I tried, what broke and what I learned |
+| `journal/` | The story of the project: what I tried, what broke and what I learned. Read `THE_JOURNAL.md`, or open the folder as a vault in Obsidian and open `Journal Map` to see it as cards |
 
 ## Setup
 
